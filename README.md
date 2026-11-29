@@ -49,3 +49,7 @@ sign-in, chats and app settings. Claude Code's own folder (`~/.claude`) is share
 - The list of accounts holds names only: no logins, tokens or email addresses.
 - This is an unofficial helper, not made or supported by Anthropic. `--user-data-dir` is not a
   documented Claude feature and could stop working after an app update.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
