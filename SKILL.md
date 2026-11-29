@@ -62,7 +62,11 @@ what macOS ships. `$CA` below means `bash "<this skill's directory>/claude-accou
 - `add` says whether the folder already exists. If it does, whatever account was signed in
   there is reused: tell the user, so the label matches the account.
 - `build` refuses to replace an app it did not build and changes nothing in that case. Relay
-  the message; the user decides what to do with that app.
+  the message; the user decides what to do with that app. The one exception: an older
+  hand-made picker or launcher of the same kind (an AppleScript app that starts Claude with
+  `--user-data-dir`) at the same path is taken over and rebuilt.
+- Change the list with `add` / `remove` / `default`, not by editing `accounts.tsv`. If someone
+  did edit it, `build` checks every line first and stops with the line number when one is bad.
 - Don't sign an account out with Claude's "Log out" just to switch. Open the other account from
   the picker instead; each one stays signed in.
 - `$CA open "<label>"` opens an account directly. It only starts another Claude window; it does

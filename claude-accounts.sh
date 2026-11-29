@@ -77,6 +77,22 @@ folder_of() {
   return 1
 }
 
+# The list can be edited by hand, so check every line before anything is built from it:
+# a missing or odd folder name would point Claude at the wrong folder.
+validate() {
+  local l f n=0 seen_l="|" seen_f="|" kl kf
+  while IFS="$TAB" read -r l f; do
+    n=$((n + 1))
+    [[ "$l" =~ $LABEL_RE ]] || die "line $n of $LIST: bad label '$l' (fix or delete that line; nothing was changed)"
+    case "$l" in *" "|*.) die "line $n of $LIST: label '$l' ends with a space or a dot (nothing was changed)";; esac
+    [[ "$f" =~ $FOLDER_RE ]] || die "line $n of $LIST: '$l' has a bad or missing folder '$f' (fix or delete that line; nothing was changed)"
+    kl=$(lower "$l"); kf=$(lower "$f")
+    case "$seen_l" in *"|$kl|"*) die "$LIST: label '$l' is listed twice (nothing was changed)";; esac
+    case "$seen_f" in *"|$kf|"*) die "$LIST: folder '$f' is listed twice (nothing was changed)";; esac
+    seen_l="$seen_l$kl|"; seen_f="$seen_f$kf|"
+  done < <(accounts)
+}
+
 default_label() {
   local d=""
   [ -f "$DEFAULT_FILE" ] && d=$(head -n 1 "$DEFAULT_FILE")
@@ -151,6 +167,7 @@ cmd_list() {
   while IFS="$TAB" read -r l f; do
     if [ -d "$SUPPORT/$f" ]; then state="data folder exists"; else state="new - sign in on first open"; fi
     [ -d "$DIR/$PREFIX$l.app" ] || state="$state, launcher missing"
+    if ! [[ "$l" =~ $LABEL_RE && "$f" =~ $FOLDER_RE ]]; then state="INVALID LINE - fix or delete it in accounts.tsv"; fi
     printf '  %-24s %-28s %s\n' "$l" "$f" "$state"
   done < <(accounts)
   if [ -d "$CHOOSER" ]; then echo "CHOOSER: installed ($CHOOSER)"; else echo "CHOOSER: missing"; fi
@@ -179,6 +196,8 @@ cmd_add() {
     [ "$(lower "$f")" != "$(lower "$folder")" ] || die "folder '$f' already belongs to '$l'"
   done < <(accounts)
   mkdir -p "$DIR"
+  # A hand-edited list may lack its final newline; do not glue the new line onto the last one.
+  if [ -s "$LIST" ] && [ -n "$(tail -c 1 "$LIST")" ]; then echo >> "$LIST"; fi
   printf '%s\t%s\n' "$label" "$folder" >> "$LIST"
   echo "ADDED: $label -> $folder"
   if [ -d "$SUPPORT/$folder" ]; then echo "NOTE: $folder already exists; whatever account is signed in there is reused"
@@ -214,6 +233,7 @@ cmd_build() {
   local n l f d labels="" folders="" src app name
   n=$(count)
   [ "$n" -gt 0 ] || die "no accounts yet: add one first"
+  validate
   mkdir -p "$DIR"
   d=$(default_label)
   check_target "$CHOOSER"
@@ -260,6 +280,7 @@ cmd_build() {
 cmd_open() {
   [ $# -eq 1 ] || die "usage: open <label>"
   local label folder
+  validate
   label=$(stored_label "$1") || die "'$1' is not on the list"
   folder=$(folder_of "$label")
   open -n -a Claude --args "--user-data-dir=$SUPPORT/$folder"
